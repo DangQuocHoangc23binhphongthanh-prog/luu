@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Quản Lý Thi Đua</title>
+    <style>
+      body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; margin: 0; padding: 0; height: 100vh; display: flex; flex-direction: column; }
+      
+      /* Login CSS */
+      #login-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(135deg, #00695c 0%, #004d40 100%); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+      .login-box { background: white; padding: 40px 30px; border-radius: 12px; box-shadow: 0 15px 30px rgba(0,0,0,0.2); width: 350px; text-align: center; }
+      .login-box h2 { margin: 0 0 20px; color: #004d40; }
+      .login-box input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+      .btn-login { width: 100%; padding: 12px; background: #004d40; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 16px; transition: 0.2s; margin-top: 10px; }
+      .btn-login:hover { background: #00332a; }
+      
+      /* Main App CSS */
+      #main-app { display: none; flex: 1; overflow-y: auto; padding: 20px; }
+      .container { max-width: 1100px; margin: 0 auto; background: white; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); overflow: hidden; min-height: 80vh; }
+      
+      /* Header & Tabs */
+      .header-bar { padding: 15px 20px; background: white; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+      .user-info { font-weight: bold; color: #00695c; }
+      .btn-logout { background: #d32f2f; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+      
+      .tabs { display: flex; background: #004d40; }
+      .tab-btn { flex: 1; padding: 15px; border: none; background: none; color: rgba(255,255,255,0.7); font-weight: bold; cursor: pointer; transition: 0.3s; font-size: 14px; text-transform: uppercase; }
+      .tab-btn:hover { color: white; background: rgba(255,255,255,0.1); }
+      .tab-btn.active { color: white; border-bottom: 4px solid #4db6ac; background: rgba(0,0,0,0.1); }
+      
+      .tab-content { display: none; padding: 25px; animation: fadeIn 0.3s; }
+      .tab-content.active { display: block; }
+      
+      /* Forms */
+      .form-group { margin-bottom: 15px; }
+      label { display: block; margin-bottom: 6px; font-weight: 600; color: #444; font-size: 14px; }
+      input, textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-family: inherit; }
+      .row { display: flex; gap: 20px; flex-wrap: wrap; }
+      .col { flex: 1; min-width: 200px; }
+      
+      .btn-action { width: 100%; padding: 12px; border: none; border-radius: 4px; color: white; font-weight: bold; cursor: pointer; margin-top: 10px; font-size: 15px; }
+      .btn-save { background: #2e7d32; } .btn-save:hover { background: #1b5e20; }
+      .btn-search { background: #1565c0; width: auto; min-width: 120px; }
+      
+      /* Table Result */
+      .table-responsive { overflow-x: auto; margin-top: 20px; border: 1px solid #eee; border-radius: 4px; }
+      table { width: 100%; border-collapse: collapse; min-width: 800px; font-size: 13px; }
+      th { background: #00695c; color: white; padding: 12px 10px; text-align: left; font-weight: 600; white-space: nowrap; }
+      td { padding: 10px; border-bottom: 1px solid #eee; color: #333; vertical-align: top; }
+      tr:nth-child(even) { background-color: #f8f9fa; }
+      tr:hover { background-color: #e0f2f1; }
+      
+      .highlight-plus { color: #2e7d32; font-weight: bold; font-size: 1.1em; }
+      .highlight-minus { color: #c62828; font-weight: bold; font-size: 1.1em; }
+      .highlight-total { color: #1565c0; font-weight: 900; font-size: 1.2em; }
+      .rank-badge { display: inline-block; padding: 4px 10px; background: #fff8e1; color: #f57f17; border-radius: 12px; font-weight: bold; border: 1px solid #ffe082; }
+      
+      .loader { border: 4px solid #f3f3f3; border-radius: 50%; border-top: 4px solid #004d40; width: 24px; height: 24px; animation: spin 1s linear infinite; margin: 20px auto; display: none; }
+      @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+      @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div id="login-overlay">
+        <div class="login-box">
+            <h2>ĐĂNG NHẬP</h2>
+            <form onsubmit="handleLogin(event)">
+                <input type="text" id="username" placeholder="Tên đăng nhập" required>
+                <input type="password" id="password" placeholder="Mật khẩu" required>
+                <button type="submit" id="btnLogin" class="btn-login">Vào Hệ Thống</button>
+                <p id="loginMsg" style="color:red; font-size:13px; margin-top:10px; display:none"></p>
+            </form>
+        </div>
+    </div>
+
+    <div id="main-app">
+        <div class="container">
+            <div class="header-bar">
+                <span id="welcomeUser" class="user-info">Xin chào</span>
+                <button onclick="logout()" class="btn-logout">Đăng xuất</button>
+            </div>
+
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('input')">📝 Nhập Liệu</button>
+                <button class="tab-btn" onclick="switchTab('search')">🔍 Tra Cứu</button>
+            </div>
+
+            <div id="tab-input" class="tab-content active">
+                <form id="inputForm">
+                    <div class="row">
+                        <div class="col"><label>Tuần thi đua</label><input type="text" name="tuan" placeholder="Ví dụ: Tuần 17..." required></div>
+                        <div class="col"><label>Lớp</label><input type="text" name="lop" placeholder="Ví dụ: 10TN4..." required></div>
+                    </div>
+                    <div class="row">
+                        <div class="col"><label>Người nhập</label><input type="text" name="hoten" id="autoName" readonly style="background:#f9f9f9"></div>
+                        <div class="col"><label>Email</label><input type="email" name="email"></div>
+                    </div>
+                    <hr style="margin: 20px 0; border: 0; border-top: 1px dashed #ccc;">
+                    <div class="row">
+                        <div class="col" style="flex: 0 0 100px;"><label>Điểm Cộng</label><input type="number" name="diemThuong" placeholder="0"></div>
+                        <div class="col"><label>Nội dung Cộng</label><input type="text" name="mcThuong"></div>
+                    </div>
+                    <div class="row">
+                        <div class="col" style="flex: 0 0 100px;"><label>Điểm Trừ</label><input type="number" name="diemPhat" placeholder="0"></div>
+                        <div class="col"><label>Nội dung Trừ</label><input type="text" name="mcPhat"></div>
+                    </div>
+                    <div class="row">
+                        <div class="col"><label>Xếp Hạng</label><input type="text" name="hang"></div>
+                        <div class="col"><label>Ban Thi Đua</label><input type="text" name="banThiDua"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>Ghi nhận Đoàn trường</label>
+                        <input type="text" name="ghiNhanDoanTruong">
+                    </div>
+                    
+                    <button type="submit" class="btn-action btn-save">LƯU KẾT QUẢ</button>
+                    <div id="loaderInput" class="loader"></div>
+                    <p id="msgInput" style="text-align:center; margin-top:10px; color:green; font-weight:bold"></p>
+                </form>
+            </div>
+
+            <div id="tab-search" class="tab-content">
+                <div style="display:flex; gap:10px; margin-bottom:15px;">
+                    <input type="text" id="keyword" placeholder="Nhập tên LỚP (vd: 10TN4) hoặc TUẦN..." style="flex:1">
+                    <button onclick="doSearch()" class="btn-action btn-search" style="margin-top:0">Tìm Kiếm</button>
+                </div>
+                <div id="loaderSearch" class="loader"></div>
+                <div id="resultArea" class="table-responsive"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // ĐÃ CẬP NHẬT LINK WEB APP MỚI CỦA BẠN:
+        const API_URL = "https://script.google.com/macros/s/AKfycbynX60UFPjusZ2W2yL-SvHLte6zQGNczanHtllC4e6KZty6oh8abCnoyUM8Boo7Fh9z/exec";
+        // ============================================================
+
+        // --- LOGIC ĐĂNG NHẬP ---
+        function handleLogin(e) {
+            e.preventDefault();
+            const u = document.getElementById("username").value;
+            const p = document.getElementById("password").value;
+            const btn = document.getElementById("btnLogin");
+            const msg = document.getElementById("loginMsg");
+
+            btn.disabled = true; btn.innerText = "Đang kiểm tra..."; msg.style.display = "none";
+
+            fetch(API_URL, {
+                method: "POST",
+                body: JSON.stringify({ action: "login", username: u, password: p })
+            })
+            .then(r => r.json())
+            .then(res => {
+                if(res.result === "success") {
+                    sessionStorage.setItem("isLoggedIn", "true");
+                    sessionStorage.setItem("fullname", res.fullname);
+                    initApp();
+                } else {
+                    msg.innerText = res.error || "Đăng nhập thất bại";
+                    msg.style.display = "block";
+                }
+            })
+            .catch(() => { msg.innerText = "Lỗi kết nối!"; msg.style.display = "block"; })
+            .finally(() => { btn.disabled = false; btn.innerText = "Vào Hệ Thống"; });
+        }
+
+        function initApp() {
+            if(sessionStorage.getItem("isLoggedIn") !== "true") return;
+            document.getElementById("login-overlay").style.display = "none";
+            document.getElementById("main-app").style.display = "flex";
+            const name = sessionStorage.getItem("fullname");
+            document.getElementById("welcomeUser").innerText = "👤 " + name;
+            document.getElementById("autoName").value = name;
+        }
+
+        function logout() { sessionStorage.clear(); location.reload(); }
+        window.onload = initApp;
+
+        // --- LOGIC TAB ---
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-' + tabName).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        // --- LOGIC NHẬP LIỆU ---
+        document.getElementById("inputForm").addEventListener("submit", function(e) {
+            e.preventDefault();
+            const btn = document.querySelector(".btn-save");
+            const loader = document.getElementById("loaderInput");
+            const msg = document.getElementById("msgInput");
+            
+            btn.style.display = "none"; loader.style.display = "block"; msg.innerText = "";
+
+            const fd = new FormData(this);
+            const obj = { action: "save" };
+            fd.forEach((v, k) => obj[k] = v);
+
+            fetch(API_URL, { method: "POST", body: JSON.stringify(obj) })
+            .then(r => r.json())
+            .then(res => {
+                if(res.result === "success") {
+                    this.reset();
+                    document.getElementById("autoName").value = sessionStorage.getItem("fullname");
+                    msg.innerText = "✅ " + res.message;
+                } else {
+                    msg.innerText = "❌ Lỗi: " + JSON.stringify(res); msg.style.color = "red";
+                }
+            })
+            .catch(() => { msg.innerText = "❌ Lỗi kết nối!"; msg.style.color = "red"; })
+            .finally(() => { btn.style.display = "block"; loader.style.display = "none"; });
+        });
+
+        // --- LOGIC TRA CỨU ---
+        function doSearch() {
+            const key = document.getElementById("keyword").value;
+            if(!key) return alert("Vui lòng nhập từ khóa!");
+            
+            const loader = document.getElementById("loaderSearch");
+            const area = document.getElementById("resultArea");
+            area.innerHTML = ""; loader.style.display = "block";
+
+            fetch(API_URL + "?action=search&keyword=" + encodeURIComponent(key))
+            .then(r => r.json())
+            .then(data => {
+                if(!data.length || data[0].error) {
+                    area.innerHTML = "<p style='text-align:center; color:#666; padding:20px'>Không tìm thấy dữ liệu phù hợp.</p>";
+                    return;
+                }
+                
+                let html = `<table>
+                    <thead>
+                        <tr>
+                            <th width="10%">TUẦN</th>
+                            <th width="10%">LỚP</th>
+                            <th width="5%">+</th>
+                            <th width="25%">NỘI DUNG THƯỞNG</th>
+                            <th width="5%">-</th>
+                            <th width="25%">NỘI DUNG PHẠT</th>
+                            <th width="10%">TỔNG</th>
+                            <th width="10%">HẠNG</th>
+                        </tr>
+                    </thead>
+                    <tbody>`;
+                
+                data.forEach(row => {
+                    let mcThuong = row.mcThuong ? row.mcThuong.replace(/\n/g, "<br>") : ""; 
+                    let mcPhat = row.mcPhat ? row.mcPhat.replace(/\n/g, "<br>") : "";
+                    
+                    html += `<tr>
+                        <td style="font-weight:bold">${row.tuan}</td>
+                        <td style="color:#00695c; font-weight:bold">${row.lop}</td>
+                        <td class="highlight-plus">${row.thuong}</td>
+                        <td style="font-size:0.9em">${mcThuong}</td>
+                        <td class="highlight-minus">${row.phat}</td>
+                        <td style="font-size:0.9em">${mcPhat}</td>
+                        <td class="highlight-total">${row.conlai}</td>
+                        <td><span class="rank-badge">${row.hang}</span></td>
+                    </tr>`;
+                });
+                html += "</tbody></table>";
+                area.innerHTML = html;
+            })
+            .catch(() => { area.innerHTML = "<p style='color:red; text-align:center'>Lỗi tải dữ liệu.</p>"; })
+            .finally(() => { loader.style.display = "none"; });
+        }
+    </script>
+</body>
+</html>
